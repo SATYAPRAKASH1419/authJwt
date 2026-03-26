@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notes</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg: #0e0e0f;
+            --surface: #17171a;
+            --surface-2: #1f1f24;
+            --border: rgba(255,255,255,0.07);
+            --accent: #c8f060;
+            --accent-dim: rgba(200, 240, 96, 0.12);
+            --text: #eeeee8;
+            --text-muted: #6b6b72;
+            --radius: 16px;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            font-weight: 300;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Ambient background glow */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -200px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 700px;
+            height: 500px;
+            background: radial-gradient(ellipse, rgba(200,240,96,0.06) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .app-wrapper {
+            position: relative;
+            z-index: 1;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 60px 40px;
+        }
+
+        /* Header */
+        header {
+            margin-bottom: 56px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+        }
+
+        .logo {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .logo-label {
+            font-size: 11px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        .logo-title {
+            font-family: 'Instrument Serif', serif;
+            font-size: 42px;
+            line-height: 1;
+            color: var(--text);
+            letter-spacing: -0.5px;
+        }
+
+        .logo-title em {
+            font-style: italic;
+            color: var(--accent);
+        }
+
+        .note-count {
+            font-size: 12px;
+            color: var(--text-muted);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 6px 14px;
+            border-radius: 999px;
+        }
+
+        /* Main layout */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 28px;
+            align-items: start;
+        }
+
+        /* Notes panel */
+        .notes-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .panel-header-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent);
+        }
+
+        .panel-header-label {
+            font-size: 12px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        #notes {
+            padding: 12px;
+            min-height: 340px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        /* Loading state */
+        .loading-state {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 200px;
+            color: var(--text-muted);
+            font-size: 14px;
+            gap: 10px;
+        }
+
+        .loading-dots {
+            display: flex;
+            gap: 4px;
+        }
+
+        .loading-dots span {
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: var(--accent);
+            animation: bounce 1.2s infinite;
+        }
+
+        .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounce {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+            30% { transform: translateY(-6px); opacity: 1; }
+        }
+
+        /* Note item */
+        .note-item {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px 18px;
+            font-size: 14px;
+            line-height: 1.5;
+            color: var(--text);
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            transition: border-color 0.2s, transform 0.2s;
+            animation: slideIn 0.3s ease both;
+        }
+
+        .note-item:hover {
+            border-color: rgba(255,255,255,0.14);
+            transform: translateX(2px);
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .note-bullet {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--accent);
+            margin-top: 6px;
+            flex-shrink: 0;
+            opacity: 0.7;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 220px;
+            color: var(--text-muted);
+            gap: 10px;
+        }
+
+        .empty-icon {
+            font-size: 32px;
+            opacity: 0.3;
+        }
+
+        .empty-state p {
+            font-size: 13px;
+        }
+
+        /* Input panel */
+        .input-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: sticky;
+            top: 40px;
+        }
+
+        .input-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .input-card-title {
+            font-size: 12px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        #input {
+            width: 100%;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px 16px;
+            font-size: 14px;
+            font-family: 'DM Sans', sans-serif;
+            font-weight: 300;
+            color: var(--text);
+            outline: none;
+            resize: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            min-height: 90px;
+        }
+
+        #input::placeholder {
+            color: var(--text-muted);
+        }
+
+        #input:focus {
+            border-color: rgba(200,240,96,0.35);
+            box-shadow: 0 0 0 3px rgba(200,240,96,0.06);
+        }
+
+        #btn {
+            width: 100%;
+            background: var(--accent);
+            color: #0e0e0f;
+            border: none;
+            border-radius: 10px;
+            padding: 14px 20px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            letter-spacing: 0.01em;
+        }
+
+        #btn:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 24px rgba(200,240,96,0.25);
+        }
+
+        #btn:active {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        #btn.loading {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        .btn-icon {
+            font-size: 16px;
+            line-height: 1;
+        }
+
+        /* Tip */
+        .tip {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-align: center;
+            padding: 8px;
+        }
+
+        .tip kbd {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 1px 5px;
+            font-size: 10px;
+            font-family: inherit;
+        }
+
+        /* Responsive */
+        @media (max-width: 720px) {
+            .app-wrapper { padding: 32px 20px; }
+            .main-layout { grid-template-columns: 1fr; }
+            .input-panel { position: static; }
+            header { flex-direction: column; align-items: flex-start; gap: 16px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+
+    <header>
+        <div class="logo">
+            <span class="logo-label">Your workspace</span>
+            <h1 class="logo-title">Quick <em>Notes</em></h1>
+        </div>
+        <span class="note-count" id="note-count">— notes</span>
+    </header>
+
+    <div class="main-layout">
+
+        <!-- Notes list -->
+        <div class="notes-panel">
+            <div class="panel-header">
+                <div class="panel-header-dot"></div>
+                <span class="panel-header-label">All notes</span>
+            </div>
+            <div id="notes">
+                <div class="loading-state">
+                    <div class="loading-dots">
+                        <span></span><span></span><span></span>
+                    </div>
+                    Fetching notes
+                </div>
+            </div>
+        </div>
+
+        <!-- Input -->
+        <div class="input-panel">
+            <div class="input-card">
+                <span class="input-card-title">New note</span>
+                <textarea id="input" placeholder="Write something…" rows="3"></textarea>
+                <button id="btn" onclick="onClickHandler()">
+                    <span class="btn-icon">+</span>
+                    Create new Note
+                </button>
+            </div>
+            <p class="tip">Press <kbd>⌘</kbd> + <kbd>Enter</kbd> to save quickly</p>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // Textarea → submit on Cmd/Ctrl + Enter
+    document.getElementById("input").addEventListener("keydown", function(e) {
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") onClickHandler();
+    });
+
+    async function getTodos() {
+        try {
+            const notesAll = await axios.get("http://localhost:3000/notes");
+            const notes = notesAll.data.notes;
+            let mainContainer = document.getElementById("notes");
+            let countEl = document.getElementById("note-count");
+
+            countEl.textContent = notes.length + " note" + (notes.length !== 1 ? "s" : "");
+
+            if (notes.length === 0) {
+                mainContainer.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">📝</div>
+                        <p>No notes yet. Create your first one!</p>
+                    </div>`;
+                return;
+            }
+
+            mainContainer.innerHTML = "";
+
+            for (let note of notes) {
+                let childNote = document.createElement("div");
+                childNote.className = "note-item";
+                childNote.innerHTML = `<div class="note-bullet"></div><span>${note}</span>`;
+                mainContainer.appendChild(childNote);
+            }
+        } catch (error) {
+            console.log(error);
+            document.getElementById("notes").innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-icon">⚠️</div>
+                    <p>Could not connect to server.</p>
+                </div>`;
+        }
+    }
+
+    async function createNote() {
+        const newNote = document.getElementById("input").value.trim();
+        if (newNote === "") return;
+        await axios.post("http://localhost:3000/notes", { note: newNote });
+    }
+
+    async function onClickHandler() {
+        const btn = document.getElementById("btn");
+        btn.classList.add("loading");
+        btn.textContent = "Saving…";
+
+        await createNote();
+        await getTodos();
+
+        document.getElementById("input").value = "";
+        btn.classList.remove("loading");
+        btn.innerHTML = '<span class="btn-icon">+</span> Create new Note';
+    }
+
+    getTodos();
+</script>
+</body>
+</html>
